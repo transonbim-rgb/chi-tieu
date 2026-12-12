@@ -262,7 +262,7 @@ let D=load(),tEdit=null,eEdit=null,pNew=false;
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.projects)return d}catch(e){}
   const id=uid();return{owner:{name:'',unit:''},cur:id,projects:[{id,name:'Công trình 1',gc:'',addr:''}],workers:[],cats:DEF_CATS.map(c=>({...c})),ts:[],exps:[]}}
 const API_MAC_DINH='https://script.google.com/macros/s/AKfycbw1af8KJAt1nttAPUx87_lKtiDtqd1LGCaEWCcPyT1eiY1t4kSlcejfOtw2wZZFCfZp/exec';
-D.api=D.api||{url:'',key:''};D.seen=D.seen||[];if(!D.api.url)D.api.url=API_MAC_DINH;
+D.api=D.api||{url:'',key:''};D.seen=D.seen||[];D.api.url=cleanUrl(D.api.url)||API_MAC_DINH;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){if(!save.w){save.w=1;alert('Trình duyệt không cho lưu dữ liệu (chế độ riêng tư?). Hãy sao lưu JSON thường xuyên.')}}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 const $=id=>document.getElementById(id);
@@ -436,7 +436,12 @@ async function api(method,body,q){const r=await fetch(D.api.url+(q||''),method==
 async function pushCfg(silent){if(!D.api.url||!D.api.key){if(!silent)alert('Nhập mã bí mật trước');return}
   try{await api('POST',{action:'setConfig',key:D.api.key,workers:activeWk().map(w=>({id:w.id,name:w.name,user:w.user||'',pass:w.pass||''})),projects:D.projects.map(p=>({id:p.id,name:p.name}))});
     if(!silent)toast('Đã gửi danh sách thợ lên form')}catch(e){alert('Không gửi được danh sách lên form: '+e.message)}}
-function saveApi(){D.api={url:$('aUrl').value.trim(),key:$('aKey').value.trim()};save();if(!D.api.url){toast('Đã tắt kết nối');return}pushCfg(false).then(()=>syncForm(true))}
+function cleanUrl(s){s=(s||'').trim();try{const a=new URL(s).searchParams.get('api');if(a)s=a}catch(e){}
+  return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(s)?s:''}
+function saveApi(){let url=cleanUrl($('aUrl').value);
+  if(!url){if($('aUrl').value.trim())alert('Ô "Địa chỉ máy chủ" phải là link dạng https://script.google.com/macros/s/.../exec (không phải link form). App đã đặt lại địa chỉ mặc định.');url=API_MAC_DINH}
+  D.api={url,key:$('aKey').value.trim()};save();$('aUrl').value=url;
+  if(!D.api.key){alert('Nhập mã bí mật');return}pushCfg(false).then(()=>syncForm(true))}
 function formLink(){const b=new URL('cham-cong.html',location.href).href.split('?')[0];return D.api.url===API_MAC_DINH?b:b+'?api='+encodeURIComponent(D.api.url)}
 async function shareForm(){if(!D.api.url){alert('Nhập địa chỉ máy chủ trước');return}const link=formLink();
   if(navigator.share){try{await navigator.share({title:'Chấm công thợ',text:'Link chấm công hằng ngày:',url:link});return}catch(e){if(e.name==='AbortError')return}}
