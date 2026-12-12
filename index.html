@@ -261,7 +261,8 @@ let D=load(),tEdit=null,eEdit=null,pNew=false;
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.projects)return d}catch(e){}
   const id=uid();return{owner:{name:'',unit:''},cur:id,projects:[{id,name:'Công trình 1',gc:'',addr:''}],workers:[],cats:DEF_CATS.map(c=>({...c})),ts:[],exps:[]}}
-D.api=D.api||{url:'',key:''};D.seen=D.seen||[];
+const API_MAC_DINH='https://script.google.com/macros/s/AKfycbw1af8KJAt1nttAPUx87_lKtiDtqd1LGCaEWCcPyT1eiY1t4kSlcejfOtw2wZZFCfZp/exec';
+D.api=D.api||{url:'',key:''};D.seen=D.seen||[];if(!D.api.url)D.api.url=API_MAC_DINH;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){if(!save.w){save.w=1;alert('Trình duyệt không cho lưu dữ liệu (chế độ riêng tư?). Hãy sao lưu JSON thường xuyên.')}}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 const $=id=>document.getElementById(id);
@@ -432,16 +433,16 @@ function restore(inp){const f=inp.files[0];if(!f)return;const r=new FileReader()
 /* ---------- KET NOI FORM THO (Google Apps Script) ---------- */
 async function api(method,body,q){const r=await fetch(D.api.url+(q||''),method==='POST'?{method,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{});
   const d=await r.json();if(d.error)throw new Error(d.error);return d}
-async function pushCfg(silent){if(!D.api.url)return;
+async function pushCfg(silent){if(!D.api.url||!D.api.key){if(!silent)alert('Nhập mã bí mật trước');return}
   try{await api('POST',{action:'setConfig',key:D.api.key,workers:activeWk().map(w=>({id:w.id,name:w.name,user:w.user||'',pass:w.pass||''})),projects:D.projects.map(p=>({id:p.id,name:p.name}))});
     if(!silent)toast('Đã gửi danh sách thợ lên form')}catch(e){alert('Không gửi được danh sách lên form: '+e.message)}}
 function saveApi(){D.api={url:$('aUrl').value.trim(),key:$('aKey').value.trim()};save();if(!D.api.url){toast('Đã tắt kết nối');return}pushCfg(false).then(()=>syncForm(true))}
-function formLink(){return new URL('cham-cong.html',location.href).href.split('?')[0]+'?api='+encodeURIComponent(D.api.url)}
+function formLink(){const b=new URL('cham-cong.html',location.href).href.split('?')[0];return D.api.url===API_MAC_DINH?b:b+'?api='+encodeURIComponent(D.api.url)}
 async function shareForm(){if(!D.api.url){alert('Nhập địa chỉ máy chủ trước');return}const link=formLink();
   if(navigator.share){try{await navigator.share({title:'Chấm công thợ',text:'Link chấm công hằng ngày:',url:link});return}catch(e){if(e.name==='AbortError')return}}
   $('aLink').value=link;$('aLink').classList.remove('hide');$('aLink').select();try{await navigator.clipboard.writeText(link);toast('Đã copy link')}catch(e){toast('Copy link ở ô bên dưới')}}
 let syncing=false;
-async function syncForm(silent){if(!D.api.url){if(!silent)alert('Chưa kết nối form thợ. Vào Cài đặt để nhập địa chỉ máy chủ.');return}
+async function syncForm(silent){if(!D.api.url||!D.api.key){if(!silent)alert('Chưa kết nối form thợ. Vào Cài đặt → Kết nối form chấm công, nhập mã bí mật.');return}
   if(syncing)return;syncing=true;$('syncInfo').textContent='Đang lấy công…';
   try{const d=await api('GET',null,'?action=list&key='+encodeURIComponent(D.api.key)),seen=new Set(D.seen),news=[];let n=0,skip=0;
     d.rows.sort((a,b)=>String(a.time).localeCompare(String(b.time))).forEach(r=>{if(seen.has(r.id))return;seen.add(r.id);
@@ -465,7 +466,7 @@ function notify(news){unread+=news.length;badge();
 function badge(){const b=document.querySelector('nav button[data-v="ts"]');let s=b.querySelector('.badge');
   if(!unread){if(s)s.remove();return}if(!s){s=document.createElement('i');s.className='badge';b.appendChild(s)}s.textContent=unread}
 setInterval(()=>{if(!document.hidden&&D.api.url)syncForm(true)},60000);
-function syncInfoTxt(){$('syncInfo').textContent=!D.api.url?'Chưa kết nối form thợ (Cài đặt)':D.lastSync?'Lấy lần cuối '+new Date(D.lastSync).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' '+new Date(D.lastSync).toLocaleDateString('vi-VN'):'Chưa lấy công lần nào'}
+function syncInfoTxt(){$('syncInfo').textContent=!D.api.url||!D.api.key?'Chưa nhập mã bí mật (Cài đặt)':D.lastSync?'Lấy lần cuối '+new Date(D.lastSync).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' '+new Date(D.lastSync).toLocaleDateString('vi-VN'):'Chưa lấy công lần nào'}
 
 function toast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:20px;z-index:9;font-size:14px;max-width:90%;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
 function renderAll(){renderHeader();resetTs();resetExp();renderSum();renderRep();renderSet()}

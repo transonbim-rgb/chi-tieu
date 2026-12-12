@@ -80,7 +80,8 @@ button:disabled{opacity:.5}
 </main>
 
 <script>
-const API=new URLSearchParams(location.search).get('api')||'';
+const API_MAC_DINH='https://script.google.com/macros/s/AKfycbw1af8KJAt1nttAPUx87_lKtiDtqd1LGCaEWCcPyT1eiY1t4kSlcejfOtw2wZZFCfZp/exec';
+const API=new URLSearchParams(location.search).get('api')||API_MAC_DINH;
 const $=id=>document.getElementById(id);
 const nf=n=>String(+(+n).toFixed(2)).replace('.',',');
 const dec=s=>parseFloat(String(s||'').replace(',','.'));
