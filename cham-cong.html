@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chấm công">
+<meta name="theme-color" content="#2e7d4f">
+<title>Chấm công thợ</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f1f5f2;color:#1c2430}
+header{background:#2e7d4f;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:19px;margin:0}
+header .sub{font-size:13px;opacity:.9}
+header button{width:auto;margin:0;padding:6px 10px;font-size:13px;background:rgba(255,255,255,.2)}
+main{padding:14px;max-width:480px;margin:0 auto}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);margin-bottom:12px}
+label{display:block;font-size:14px;color:#55606c;margin:12px 0 4px;font-weight:600}
+label:first-child{margin-top:0}
+input,select{width:100%;font-size:18px;padding:11px;border:1px solid #cfd8d2;border-radius:10px;background:#fff;color:#1c2430;font-family:inherit}
+input[type=checkbox]{width:20px;height:20px;padding:0;margin:0}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400;color:#1c2430}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.who{font-size:18px;font-weight:700;padding:10px;background:#edf7f0;border-radius:10px}
+.calc{background:#edf7f0;border-radius:10px;padding:10px;margin-top:12px;font-size:15px}
+.calc b{color:#2e7d4f}
+button{width:100%;font-size:18px;padding:14px;border-radius:12px;border:0;background:#2e7d4f;color:#fff;font-weight:700;margin-top:14px;font-family:inherit}
+button:disabled{opacity:.5}
+.err{color:#c0392b;font-size:14px;margin-top:8px;min-height:1em}
+.ok{text-align:center;padding:20px 10px}
+.ok .big{font-size:48px}
+.mu{color:#6b7684;font-size:13px}
+.hist div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #eee;font-size:14px}
+.hist div:last-child{border:0}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Chấm công thợ</h1><div class="sub" id="sub">Đang tải danh sách…</div></div>
+  <button id="outBtn" class="hide" onclick="logout()">Đăng xuất</button>
+</header>
+<main>
+  <!-- DANG NHAP -->
+  <div class="card" id="loginCard">
+    <label>Anh là ai?</label><select id="wk"><option value="">— Chọn tên —</option></select>
+    <label>Tên đăng nhập</label><input id="lu" autocomplete="username" autocapitalize="none" autocorrect="off">
+    <label>Mật khẩu</label><input id="lp" type="password" autocomplete="current-password">
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="rem" checked> Ghi nhớ trên điện thoại này</label>
+    <div class="err" id="lerr"></div>
+    <button id="lbtn" onclick="login()">Đăng nhập</button>
+    <p class="mu">Chưa có tài khoản hoặc quên mật khẩu: hỏi chủ thầu.</p>
+  </div>
+
+  <!-- CHAM CONG -->
+  <div class="card hide" id="formCard">
+    <div class="who" id="who"></div>
+    <label>Công trình</label><select id="pj"></select>
+    <label>Ngày làm</label><input type="date" id="dt">
+    <div class="g2">
+      <div><label>Tổng giờ làm</label><input type="number" inputmode="decimal" step="0.5" min="0" max="24" id="tot" value="8" oninput="calc()"></div>
+      <div><label>Trong đó tăng ca</label><input type="number" inputmode="decimal" step="0.5" min="0" id="ot" value="0" oninput="calc()"></div>
+    </div>
+    <label>Ghi chú (việc làm, vị trí…)</label><input id="note" maxlength="200">
+    <div class="calc" id="calc"></div>
+    <div class="err" id="err"></div>
+    <button id="btn" onclick="submitForm()">Nộp chấm công</button>
+    <p class="mu">Mỗi ngày chỉ nộp 1 lần, nộp xong không sửa được. Nhập sai thì báo chủ thầu sửa.</p>
+  </div>
+
+  <div class="card ok hide" id="okCard">
+    <div class="big">✅</div>
+    <p><b>Đã nộp chấm công</b></p>
+    <p id="okTxt"></p>
+    <button onclick="again()">Chấm ngày khác</button>
+  </div>
+
+  <div class="card hist hide" id="histCard"><b>Công anh đã nộp</b><div id="hist"></div></div>
+</main>
+
+<script>
+const API=new URLSearchParams(location.search).get('api')||'';
+const $=id=>document.getElementById(id);
+const nf=n=>String(+(+n).toFixed(2)).replace('.',',');
+const dec=s=>parseFloat(String(s||'').replace(',','.'));
+const today=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
+const dmy=s=>String(s).split('-').reverse().join('/');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let mem={},acc=null,cfg={workers:[],projects:[]};
+try{mem=JSON.parse(localStorage.getItem('chamCongTho')||'{}')}catch(e){}
+function keep(){try{localStorage.setItem('chamCongTho',JSON.stringify(mem))}catch(e){}}
+$('dt').value=today();$('dt').max=today();
+
+async function post(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  const d=await r.json();if(!d.ok)throw new Error(d.error||'Lỗi máy chủ');return d}
+
+function calc(){const t=dec($('tot').value)||0,o=dec($('ot').value)||0,n=Math.max(0,t-o);
+  $('calc').innerHTML=o>t?'<span style="color:#c0392b">Giờ tăng ca lớn hơn tổng giờ</span>':
+  `Giờ thường: <b>${nf(n)} giờ</b> (= ${nf(n/8)} công)<br>Tăng ca: <b>${nf(o)} giờ</b>`}
+
+async function loadCfg(){
+  if(!API){$('sub').textContent='Link thiếu địa chỉ máy chủ – xin lại link từ chủ thầu.';$('lbtn').disabled=true;return}
+  try{const r=await fetch(API+'?action=config');cfg=await r.json();
+    $('wk').innerHTML='<option value="">— Chọn tên —</option>'+cfg.workers.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
+    $('pj').innerHTML=cfg.projects.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')||'<option value="">Chưa có công trình</option>';
+    if(mem.pid&&cfg.projects.some(p=>p.id===mem.pid))$('pj').value=mem.pid;
+    $('sub').textContent='Chọn tên và đăng nhập';
+    if(mem.acc&&cfg.workers.some(w=>w.id===mem.acc.wid)){$('wk').value=mem.acc.wid;$('lu').value=mem.acc.user;$('lp').value=mem.acc.pass;login(true)}
+  }catch(e){$('sub').textContent='Không tải được danh sách – kiểm tra mạng rồi mở lại.';$('lbtn').disabled=true}}
+
+async function login(auto){const wid=$('wk').value,user=$('lu').value.trim(),pass=$('lp').value;
+  if(!wid)return $('lerr').textContent='Chọn tên của anh';if(!user||!pass)return $('lerr').textContent='Nhập tên đăng nhập và mật khẩu';
+  $('lerr').textContent='';$('lbtn').disabled=true;$('lbtn').textContent='Đang kiểm tra…';
+  try{const d=await post({action:'login',wid,user,pass});acc={wid,user,pass,name:d.name};
+    if($('rem').checked){mem.acc=acc;keep()}else{delete mem.acc;keep()}
+    $('who').textContent='👷 '+d.name;$('sub').textContent='Nhập giờ làm rồi bấm Nộp';
+    $('loginCard').classList.add('hide');$('formCard').classList.remove('hide');$('outBtn').classList.remove('hide');calc();loadMine();
+  }catch(e){$('lerr').textContent=e.message;if(auto){delete mem.acc;keep();$('lp').value=''}}
+  $('lbtn').disabled=false;$('lbtn').textContent='Đăng nhập'}
+
+function logout(){acc=null;delete mem.acc;keep();$('lp').value='';['formCard','okCard','histCard','outBtn'].forEach(i=>$(i).classList.add('hide'));
+  $('loginCard').classList.remove('hide');$('sub').textContent='Chọn tên và đăng nhập'}
+
+async function submitForm(){
+  const pid=$('pj').value,date=$('dt').value,total=dec($('tot').value),ot=dec($('ot').value)||0,err=m=>{$('err').textContent=m};
+  if(!pid)return err('Chưa chọn công trình');if(!date)return err('Chưa chọn ngày');if(date>today())return err('Không chấm công cho ngày chưa tới');
+  if(!(total>0)||total>24)return err('Tổng giờ phải từ 0,5 đến 24');if(ot<0||ot>total)return err('Giờ tăng ca không được lớn hơn tổng giờ');
+  if(!confirm(`Nộp công ngày ${dmy(date)}: ${nf(total)} giờ (tăng ca ${nf(ot)} giờ)?\nNộp xong không sửa được.`))return;
+  err('');$('btn').disabled=true;$('btn').textContent='Đang gửi…';
+  try{await post({action:'submit',wid:acc.wid,user:acc.user,pass:acc.pass,pid,date,total,ot,note:$('note').value.trim()});
+    mem.pid=pid;keep();
+    $('okTxt').innerHTML=`${esc(acc.name)} – ngày ${dmy(date)}<br>${nf(total)} giờ (tăng ca ${nf(ot)} giờ)`;
+    $('formCard').classList.add('hide');$('okCard').classList.remove('hide');loadMine();
+  }catch(e){err(e.message)}
+  $('btn').disabled=false;$('btn').textContent='Nộp chấm công'}
+
+async function loadMine(){try{const d=await post({action:'mine',user:acc.user,pass:acc.pass,wid:acc.wid});
+  $('histCard').classList.toggle('hide',!d.rows.length);
+  $('hist').innerHTML=d.rows.map(x=>`<div><span>${dmy(x.date)} · ${esc(x.project)}</span><span>${nf(x.total)}h${x.ot?` (TC ${nf(x.ot)}h)`:''}</span></div>`).join('')}catch(e){}}
+
+function again(){$('okCard').classList.add('hide');$('formCard').classList.remove('hide');$('note').value='';$('tot').value=8;$('ot').value=0;$('dt').value=today();calc()}
+calc();loadCfg();
+</script>
+</body>
+</html>
